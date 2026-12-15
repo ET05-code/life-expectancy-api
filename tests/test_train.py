@@ -31,10 +31,11 @@ def make_data(countries=30, years=6, seed=0):
     return pd.DataFrame(rows)
 
 
-def test_there_are_three_models_and_a_baseline_comes_first():
+def test_there_are_five_models_and_a_baseline_comes_first():
     names = list(train.make_models())
-    assert len(names) == 3
+    assert len(names) == 5
     assert names[0].startswith("Baseline")
+    assert "Random forest" in names
 
 
 def test_models_beat_the_baseline_on_data_with_a_real_pattern():
@@ -97,3 +98,21 @@ def test_random_splits_do_mix_countries_across_sides():
     train_rows, test_rows = train.random_splits(data)[0]
     shared = set(data.iloc[train_rows]["country_code"]) & set(data.iloc[test_rows]["country_code"])
     assert shared
+
+
+def test_fold_maes_gives_one_error_per_fold():
+    data = make_data()
+    errors = train.fold_maes(train.make_linear_model(), data, train.country_splits(data))
+    assert len(errors) == train.FOLDS
+    assert all(error >= 0 for error in errors)
+
+
+def test_compare_models_reports_the_spread_between_folds():
+    results = train.compare_models(make_data())
+    assert list(results.columns) == [
+        "mae_random_split",
+        "mae_new_countries",
+        "mae_fold_spread",
+        "r2_new_countries",
+    ]
+    assert (results["mae_fold_spread"] >= 0).all()

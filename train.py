@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 from sklearn.compose import ColumnTransformer
 from sklearn.dummy import DummyRegressor
-from sklearn.ensemble import HistGradientBoostingRegressor
+from sklearn.ensemble import HistGradientBoostingRegressor, RandomForestRegressor
 from sklearn.linear_model import LinearRegression
 from sklearn.metrics import mean_absolute_error, r2_score
 from sklearn.model_selection import GroupKFold, KFold, cross_val_predict
@@ -33,6 +33,16 @@ def make_models():
         "Baseline: always the average": DummyRegressor(strategy="mean"),
         "Linear regression": make_linear_model(),
         "Gradient boosting": HistGradientBoostingRegressor(random_state=0),
+        "Gradient boosting, simpler": HistGradientBoostingRegressor(
+            max_depth=3,
+            learning_rate=0.05,
+            max_iter=200,
+            min_samples_leaf=50,
+            random_state=0,
+        ),
+        "Random forest": RandomForestRegressor(
+            n_estimators=200, min_samples_leaf=10, random_state=0, n_jobs=-1
+        ),
     }
 
 
@@ -60,6 +70,15 @@ def evaluate(model, data, splits):
     }
 
 
+def fold_maes(model, data, splits):
+    """The average error inside each fold. They differ, and that spread is noise."""
+    predictions = predict_out_of_fold(model, data, splits)
+    return [
+        mean_absolute_error(data[TARGET].iloc[test], predictions[test])
+        for _, test in splits
+    ]
+
+
 def compare_models(data):
     """Score every model two ways: a careless split and an honest one."""
     careless = random_splits(data)
@@ -71,6 +90,7 @@ def compare_models(data):
         rows[name] = {
             "mae_random_split": easy["mae"],
             "mae_new_countries": hard["mae"],
+            "mae_fold_spread": float(np.std(fold_maes(model, data, honest))),
             "r2_new_countries": hard["r2"],
         }
     return pd.DataFrame(rows).T
@@ -88,8 +108,12 @@ if __name__ == "__main__":
     print(f"Training data: {len(data)} rows, {data['country_code'].nunique()} countries")
     print()
     print("Average error in years (lower is better), R-squared (higher is better):")
-    print(compare_models(data).round(2).to_string())
+    results = compare_models(data)
+    print(results.round(2).to_string())
+    best = results["mae_new_countries"].idxmin()
     print()
-    errors = country_errors(make_models()["Gradient boosting"], data)
-    print("Hardest countries for gradient boosting (average error in years):")
+    print(f"Best on new countries: {best}")
+    print()
+    errors = country_errors(make_models()[best], data)
+    print(f"Hardest countries for '{best}' (average error in years):")
     print(errors.head(8).round(1).to_string())
