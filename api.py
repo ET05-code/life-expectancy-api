@@ -10,7 +10,7 @@ LIMITATIONS = [
     "Predicts the average for a whole country, not the lifespan of one person.",
     "Typical error on a country the model has not seen is the figure in typical_error_years.",
     "In testing, Lesotho, Eswatini, South Africa and Botswana were off by 10 to 16 years, "
-    "because the inputs say nothing about disease burden such as HIV.",
+    "probably because the inputs say nothing about disease burden such as HIV.",
     "Not meant for tiny states and territories: they report too little data to be in the training set.",
 ]
 
